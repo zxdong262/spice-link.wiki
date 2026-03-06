@@ -1,0 +1,1315 @@
+# MCP Widget Usage Guide
+
+[English](#english) | [中文](#中文)
+
+## English
+
+### Overview
+
+> **⚠️ Development Notice**: The MCP widget is currently under active development. APIs and interfaces may change without notice. Please check for updates regularly.
+
+The MCP (Model Context Protocol) widget is a built-in Electerm widget that exposes Electerm's APIs via the Model Context Protocol. This allows AI assistants and external tools to interact with Electerm programmatically, enabling automation of terminal operations, bookmark management, and other features.
+
+### Features
+
+- **HTTP Server**: Runs a local HTTP server (default: `http://127.0.0.1:30837/mcp`)
+- **Server-Sent Events (SSE)**: Uses SSE for real-time communication
+- **Session Management**: Supports multiple concurrent sessions with unique session IDs
+- **CORS Support**: Allows cross-origin requests for web-based integrations
+- **IPC Communication**: Uses Electron's IPC to communicate with the main Electerm application
+- **Configurable APIs**: Enable/disable different API groups based on needs
+
+### Configuration
+
+The MCP widget can be configured with the following options:
+
+- **Host**: IP address to bind the server to (default: `127.0.0.1`)
+- **Port**: Port number to listen on (default: `30837`)
+- **Enable Bookmarks**: Enable bookmark management APIs (default: `true`)
+- **Enable Bookmark Groups**: Enable bookmark group APIs (default: `true`)
+- **Enable Quick Commands**: Enable quick command APIs (default: `true`)
+- **Enable History**: Enable history APIs (default: `true`)
+- **Enable Transfer**: Enable file transfer APIs (default: `false`)
+- **Enable Settings**: Enable settings APIs (default: `false`)
+
+### Architecture
+
+The MCP widget consists of several key components:
+
+1. **Express Server**: Handles HTTP requests and CORS
+2. **MCP Server**: Implements the Model Context Protocol
+3. **Streamable HTTP Transport**: Manages SSE communication
+4. **IPC Bridge**: Communicates with Electerm's renderer process
+5. **Tool Registry**: Registers available tools based on configuration
+
+### How to Use
+
+1. **Start the Widget**:
+   - Open Electerm
+   - Go to Widgets panel
+   - Select "MCP Server" widget
+   - Configure options as needed
+   - Click "Run"
+
+2. **Connect to the Server**:
+   - The server will be available at `http://127.0.0.1:30837/mcp` (or configured host/port)
+   - Use HTTP POST requests with JSON-RPC 2.0 protocol
+   - Include `mcp-session-id` header for session management
+   - Responses are sent via Server-Sent Events (SSE)
+
+3. **Initialize Session**:
+   ```json
+   POST /mcp
+   Content-Type: application/json
+   Accept: application/json, text/event-stream
+
+   {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+       "protocolVersion": "2024-11-05",
+       "capabilities": {},
+       "clientInfo": {
+         "name": "your-client",
+         "version": "1.0.0"
+       }
+     }
+   }
+   ```
+
+   **Response (SSE)**:
+   ```
+   event: message
+   data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","serverInfo":{"name":"spice-link-mcp-server","version":"1.0.0"},"capabilities":{}}}
+   ```
+
+### Available Tools
+
+#### Terminal Management (Always Enabled)
+- `list_spice-link_tabs`: List all open terminal tabs
+  ```json
+  {
+    "name": "list_spice-link_tabs",
+    "description": "List all open spice-link terminal tabs",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `get_spice-link_active_tab`: Get the currently active tab
+  ```json
+  {
+    "name": "get_spice-link_active_tab",
+    "description": "Get the currently active spice-link tab",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `switch_spice-link_tab`: Switch to a specific tab
+  ```json
+  {
+    "name": "switch_spice-link_tab",
+    "description": "Switch to a specific spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to switch to"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `close_spice-link_tab`: Close a specific tab
+  ```json
+  {
+    "name": "close_spice-link_tab",
+    "description": "Close a specific spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to close"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `reload_spice-link_tab`: Reload/reconnect a tab
+  ```json
+  {
+    "name": "reload_spice-link_tab",
+    "description": "Reload/reconnect an spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to reload (default: active tab)"}
+      }
+    }
+  }
+  ```
+
+- `duplicate_spice-link_tab`: Duplicate a tab
+  ```json
+  {
+    "name": "duplicate_spice-link_tab",
+    "description": "Duplicate an spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to duplicate"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `open_spice-link_local_terminal`: Open a new local terminal tab
+  ```json
+  {
+    "name": "open_spice-link_local_terminal",
+    "description": "Open a new spice-link local terminal tab",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `send_spice-link_terminal_command`: Send a command to the active terminal
+  ```json
+  {
+    "name": "send_spice-link_terminal_command",
+    "description": "Send a command to the active spice-link terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string", "description": "Command to send"},
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"},
+        "inputOnly": {"type": "boolean", "description": "Input only mode (no enter key)"}
+      },
+      "required": ["command"]
+    }
+  }
+  ```
+
+- `get_spice-link_terminal_selection`: Get current text selection in terminal
+  ```json
+  {
+    "name": "get_spice-link_terminal_selection",
+    "description": "Get the current text selection in spice-link terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"}
+      }
+    }
+  }
+  ```
+
+- `get_spice-link_terminal_output`: Get recent terminal output
+  ```json
+  {
+    "name": "get_spice-link_terminal_output",
+    "description": "Get recent spice-link terminal output/buffer content",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"},
+        "lines": {"type": "number", "description": "Number of lines to return (default: 50)"}
+      }
+    }
+  }
+  ```
+
+#### Bookmark Management (if enabled)
+- `list_spice-link_bookmarks`: List all bookmarks
+  ```json
+  {
+    "name": "list_spice-link_bookmarks",
+    "description": "List all spice-link SSH/terminal bookmarks",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `get_spice-link_bookmark`: Get a specific bookmark
+  ```json
+  {
+    "name": "get_spice-link_bookmark",
+    "description": "Get a specific spice-link bookmark by ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_ssh`: Add a new SSH bookmark
+  ```json
+  {
+    "name": "add_spice-link_bookmark_ssh",
+    "description": "Add a new SSH bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "host": {"type": "string", "description": "SSH host address"},
+        "port": {"type": "number", "description": "SSH port (default 22)"},
+        "username": {"type": "string", "description": "SSH username"},
+        "password": {"type": "string", "description": "SSH password (optional)"}
+      },
+      "required": ["title", "host", "username"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_telnet`: Add a new Telnet bookmark
+  ```json
+  {
+    "name": "add_spice-link_bookmark_telnet",
+    "description": "Add a new Telnet bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "host": {"type": "string", "description": "Telnet host address"},
+        "port": {"type": "number", "description": "Telnet port"}
+      },
+      "required": ["title", "host", "port"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_serial`: Add a new Serial bookmark
+  ```json
+  {
+    "name": "add_spice-link_bookmark_serial",
+    "description": "Add a new Serial bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "port": {"type": "string", "description": "Serial port path"},
+        "baudRate": {"type": "number", "description": "Baud rate"}
+      },
+      "required": ["title", "port"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_local`: Add a new Local terminal bookmark
+  ```json
+  {
+    "name": "add_spice-link_bookmark_local",
+    "description": "Add a new Local terminal bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"}
+      },
+      "required": ["title"]
+    }
+  }
+  ```
+
+- `edit_spice-link_bookmark`: Edit an existing bookmark
+  ```json
+  {
+    "name": "edit_spice-link_bookmark",
+    "description": "Edit an existing spice-link bookmark",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to edit"},
+        "updates": {"type": "object", "description": "Fields to update"}
+      },
+      "required": ["id", "updates"]
+    }
+  }
+  ```
+
+- `delete_spice-link_bookmark`: Delete a bookmark
+  ```json
+  {
+    "name": "delete_spice-link_bookmark",
+    "description": "Delete an spice-link bookmark",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to delete"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `open_spice-link_bookmark`: Open a bookmark in a new tab
+  ```json
+  {
+    "name": "open_spice-link_bookmark",
+    "description": "Open an spice-link bookmark in a new tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to open"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+#### Bookmark Groups (if enabled)
+- `list_spice-link_bookmark_groups`: List bookmark groups
+  ```json
+  {
+    "name": "list_spice-link_bookmark_groups",
+    "description": "List all spice-link bookmark groups/folders",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `add_spice-link_bookmark_group`: Add a bookmark group
+  ```json
+  {
+    "name": "add_spice-link_bookmark_group",
+    "description": "Add a new spice-link bookmark group",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Group title"},
+        "parentId": {"type": "string", "description": "Optional parent group ID"}
+      },
+      "required": ["title"]
+    }
+  }
+  ```
+
+#### Quick Commands (if enabled)
+- `list_spice-link_quick_commands`: List quick commands
+  ```json
+  {
+    "name": "list_spice-link_quick_commands",
+    "description": "List all spice-link quick commands",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `add_spice-link_quick_command`: Add a quick command
+  ```json
+  {
+    "name": "add_spice-link_quick_command",
+    "description": "Add a new spice-link quick command",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "Quick command name"},
+        "command": {"type": "string", "description": "Single command to execute"},
+        "commands": {"type": "array", "items": {"type": "object"}, "description": "Multiple commands with delays"},
+        "labels": {"type": "array", "items": {"type": "string"}, "description": "Tags/labels for the command"}
+      },
+      "required": ["name"]
+    }
+  }
+  ```
+
+- `run_spice-link_quick_command`: Run a quick command
+  ```json
+  {
+    "name": "run_spice-link_quick_command",
+    "description": "Run an spice-link quick command in the active terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Quick command ID to run"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `delete_spice-link_quick_command`: Delete a quick command
+  ```json
+  {
+    "name": "delete_spice-link_quick_command",
+    "description": "Delete an spice-link quick command",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Quick command ID to delete"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+#### History (if enabled)
+- `list_spice-link_history`: List connection history
+  ```json
+  {
+    "name": "list_spice-link_history",
+    "description": "List spice-link connection history",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "number", "description": "Max number of entries (default 50)"}
+      }
+    }
+  }
+  ```
+
+- `clear_spice-link_history`: Clear connection history
+  ```json
+  {
+    "name": "clear_spice-link_history",
+    "description": "Clear spice-link connection history",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+#### File Transfer (if enabled)
+- `list_spice-link_transfers`: List active transfers
+  ```json
+  {
+    "name": "list_spice-link_transfers",
+    "description": "List active spice-link file transfers",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `list_spice-link_transfer_history`: List transfer history
+  ```json
+  {
+    "name": "list_spice-link_transfer_history",
+    "description": "List spice-link file transfer history",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "number", "description": "Max number of entries"}
+      }
+    }
+  }
+  ```
+
+#### Settings (if enabled)
+- `get_spice-link_settings`: Get application settings
+  ```json
+  {
+    "name": "get_spice-link_settings",
+    "description": "Get current spice-link application settings",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+### Complete Example
+
+Here's a complete example showing how to initialize a session and perform operations:
+
+```javascript
+const axios = require('axios');
+
+async function example() {
+  const serverUrl = 'http://127.0.0.1:30837/mcp';
+
+  try {
+    // 1. Initialize session
+    const initResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'example-client', version: '1.0.0' }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream'
+      }
+    });
+
+    const sessionId = initResponse.headers['mcp-session-id'];
+    console.log('Session ID:', sessionId);
+
+    // 2. List available tools
+    const toolsResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/list',
+      params: {}
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // Parse SSE response
+    const toolsData = JSON.parse(toolsResponse.data.split('\n')
+      .find(line => line.startsWith('data: '))
+      .substring(6));
+
+    console.log('Available tools:', toolsData.result.tools.map(t => t.name));
+
+    // 3. Open a local terminal
+    const terminalResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: {
+        name: 'open_spice-link_local_terminal',
+        arguments: {}
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // 4. Send a command
+    const commandResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'send_spice-link_terminal_command',
+        arguments: { command: 'echo "Hello from MCP!"' }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // 5. Get terminal output
+    const outputResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: {
+        name: 'get_spice-link_terminal_output',
+        arguments: { lines: 10 }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+  } catch (error) {
+    console.error('Error:', error.response?.data || error.message);
+  }
+}
+
+example();
+```
+
+### Error Handling
+
+The MCP server provides detailed error responses:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 123,
+  "error": {
+    "code": -32603,
+    "message": "Internal server error",
+    "data": "Additional error details"
+  }
+}
+```
+
+Common error codes:
+- `-32603`: Internal server error (e.g., no active window)
+- `-32602`: Invalid params
+- `-32601`: Method not found
+
+### CORS Configuration
+
+The server is configured with permissive CORS headers:
+- `Access-Control-Allow-Origin: *`
+- `Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS`
+- `Access-Control-Allow-Headers: Content-Type, mcp-session-id`
+
+### Security Notes
+
+- The server runs locally by default
+- CORS is enabled for cross-origin access
+- No authentication is implemented - use at your own risk
+- Consider firewall rules if exposing to network
+- Session IDs are generated server-side for each new session
+- Requests timeout after 30 seconds by default
+
+### Testing
+
+The widget includes comprehensive tests that verify:
+- Server accessibility and CORS configuration
+- MCP protocol initialization
+- Tool listing and calling
+- Session management
+- Error handling in various scenarios
+
+Run tests with: `npm run test2` (includes MCP widget tests)
+
+## 中文
+
+### 概述
+
+> **⚠️ 开发提醒**：MCP 组件目前正在积极开发中。API 和接口可能会在没有通知的情况下发生变化。请定期检查更新。
+
+MCP (Model Context Protocol) 组件是 Electerm 的内置组件，通过模型上下文协议暴露 Electerm 的 API。这允许 AI 助手和外部工具以编程方式与 Electerm 交互，实现终端操作、书签管理等功能的自动化。
+
+### 功能特性
+
+- **HTTP 服务器**：运行本地 HTTP 服务器（默认：`http://127.0.0.1:30837/mcp`）
+- **服务器发送事件 (SSE)**：使用 SSE 进行实时通信
+- **会话管理**：支持多个并发会话，具有唯一的会话 ID
+- **CORS 支持**：允许跨域请求，支持网页集成
+- **IPC 通信**：使用 Electron 的 IPC 与主 Electerm 应用程序通信
+- **可配置 API**：根据需要启用/禁用不同的 API 组
+
+### 配置选项
+
+MCP 组件可以配置以下选项：
+
+- **主机**：服务器绑定 IP 地址（默认：`127.0.0.1`）
+- **端口**：监听端口号（默认：`30837`）
+- **启用书签**：启用书签管理 API（默认：`true`）
+- **启用书签组**：启用书签组 API（默认：`true`）
+- **启用快捷命令**：启用快捷命令 API（默认：`true`）
+- **启用历史记录**：启用历史记录 API（默认：`true`）
+- **启用传输**：启用文件传输 API（默认：`false`）
+- **启用设置**：启用设置 API（默认：`false`）
+
+### 架构
+
+MCP 组件由几个关键组件组成：
+
+1. **Express 服务器**：处理 HTTP 请求和 CORS
+2. **MCP 服务器**：实现模型上下文协议
+3. **可流式 HTTP 传输**：管理 SSE 通信
+4. **IPC 桥接**：与 Electerm 的渲染进程通信
+5. **工具注册表**：根据配置注册可用工具
+
+### 使用方法
+
+1. **启动组件**：
+   - 打开 Electerm
+   - 进入组件面板
+   - 选择 "MCP Server" 组件
+   - 根据需要配置选项
+   - 点击 "运行"
+
+2. **连接服务器**：
+   - 服务器将在 `http://127.0.0.1:30837/mcp` 可用（或配置的主机/端口）
+   - 使用 HTTP POST 请求，JSON-RPC 2.0 协议
+   - 包含 `mcp-session-id` 头部进行会话管理
+   - 响应通过服务器发送事件 (SSE) 发送
+
+3. **初始化会话**：
+   ```json
+   POST /mcp
+   Content-Type: application/json
+   Accept: application/json, text/event-stream
+
+   {
+     "jsonrpc": "2.0",
+     "id": 1,
+     "method": "initialize",
+     "params": {
+       "protocolVersion": "2024-11-05",
+       "capabilities": {},
+       "clientInfo": {
+         "name": "your-client",
+         "version": "1.0.0"
+       }
+     }
+   }
+   ```
+
+   **响应 (SSE)**：
+   ```
+   event: message
+   data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","serverInfo":{"name":"spice-link-mcp-server","version":"1.0.0"},"capabilities":{}}}
+   ```
+
+### 可用工具
+
+#### 终端管理（始终启用）
+- `list_spice-link_tabs`：列出所有打开的终端标签页
+  ```json
+  {
+    "name": "list_spice-link_tabs",
+    "description": "List all open spice-link terminal tabs",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `get_spice-link_active_tab`：获取当前活动标签页
+  ```json
+  {
+    "name": "get_spice-link_active_tab",
+    "description": "Get the currently active spice-link tab",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `switch_spice-link_tab`：切换到指定标签页
+  ```json
+  {
+    "name": "switch_spice-link_tab",
+    "description": "Switch to a specific spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to switch to"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `close_spice-link_tab`：关闭指定标签页
+  ```json
+  {
+    "name": "close_spice-link_tab",
+    "description": "Close a specific spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to close"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `reload_spice-link_tab`：重新加载/重连标签页
+  ```json
+  {
+    "name": "reload_spice-link_tab",
+    "description": "Reload/reconnect an spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to reload (default: active tab)"}
+      }
+    }
+  }
+  ```
+
+- `duplicate_spice-link_tab`：复制标签页
+  ```json
+  {
+    "name": "duplicate_spice-link_tab",
+    "description": "Duplicate an spice-link tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Tab ID to duplicate"}
+      },
+      "required": ["tabId"]
+    }
+  }
+  ```
+
+- `open_spice-link_local_terminal`：打开新的本地终端标签页
+  ```json
+  {
+    "name": "open_spice-link_local_terminal",
+    "description": "Open a new spice-link local terminal tab",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `send_spice-link_terminal_command`：向活动终端发送命令
+  ```json
+  {
+    "name": "send_spice-link_terminal_command",
+    "description": "Send a command to the active spice-link terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string", "description": "Command to send"},
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"},
+        "inputOnly": {"type": "boolean", "description": "Input only mode (no enter key)"}
+      },
+      "required": ["command"]
+    }
+  }
+  ```
+
+- `get_spice-link_terminal_selection`：获取终端中的当前文本选择
+  ```json
+  {
+    "name": "get_spice-link_terminal_selection",
+    "description": "Get the current text selection in spice-link terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"}
+      }
+    }
+  }
+  ```
+
+- `get_spice-link_terminal_output`：获取最近的终端输出
+  ```json
+  {
+    "name": "get_spice-link_terminal_output",
+    "description": "Get recent spice-link terminal output/buffer content",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {"type": "string", "description": "Optional: specific tab ID"},
+        "lines": {"type": "number", "description": "Number of lines to return (default: 50)"}
+      }
+    }
+  }
+  ```
+
+#### 书签管理（如果启用）
+- `list_spice-link_bookmarks`：列出所有书签
+  ```json
+  {
+    "name": "list_spice-link_bookmarks",
+    "description": "List all spice-link SSH/terminal bookmarks",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `get_spice-link_bookmark`：获取指定书签
+  ```json
+  {
+    "name": "get_spice-link_bookmark",
+    "description": "Get a specific spice-link bookmark by ID",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_ssh`：添加 SSH 书签
+  ```json
+  {
+    "name": "add_spice-link_bookmark_ssh",
+    "description": "Add a new SSH bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "host": {"type": "string", "description": "SSH host address"},
+        "port": {"type": "number", "description": "SSH port (default 22)"},
+        "username": {"type": "string", "description": "SSH username"},
+        "password": {"type": "string", "description": "SSH password (optional)"}
+      },
+      "required": ["title", "host", "username"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_telnet`：添加 Telnet 书签
+  ```json
+  {
+    "name": "add_spice-link_bookmark_telnet",
+    "description": "Add a new Telnet bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "host": {"type": "string", "description": "Telnet host address"},
+        "port": {"type": "number", "description": "Telnet port"}
+      },
+      "required": ["title", "host", "port"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_serial`：添加 Serial 书签
+  ```json
+  {
+    "name": "add_spice-link_bookmark_serial",
+    "description": "Add a new Serial bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"},
+        "port": {"type": "string", "description": "Serial port path"},
+        "baudRate": {"type": "number", "description": "Baud rate"}
+      },
+      "required": ["title", "port"]
+    }
+  }
+  ```
+
+- `add_spice-link_bookmark_local`：添加本地终端书签
+  ```json
+  {
+    "name": "add_spice-link_bookmark_local",
+    "description": "Add a new Local terminal bookmark to spice-link",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Bookmark title"}
+      },
+      "required": ["title"]
+    }
+  }
+  ```
+
+- `edit_spice-link_bookmark`：编辑现有书签
+  ```json
+  {
+    "name": "edit_spice-link_bookmark",
+    "description": "Edit an existing spice-link bookmark",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to edit"},
+        "updates": {"type": "object", "description": "Fields to update"}
+      },
+      "required": ["id", "updates"]
+    }
+  }
+  ```
+
+- `delete_spice-link_bookmark`：删除书签
+  ```json
+  {
+    "name": "delete_spice-link_bookmark",
+    "description": "Delete an spice-link bookmark",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to delete"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `open_spice-link_bookmark`：在新标签页中打开书签
+  ```json
+  {
+    "name": "open_spice-link_bookmark",
+    "description": "Open an spice-link bookmark in a new tab",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Bookmark ID to open"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+#### 书签组（如果启用）
+- `list_spice-link_bookmark_groups`：列出书签组
+  ```json
+  {
+    "name": "list_spice-link_bookmark_groups",
+    "description": "List all spice-link bookmark groups/folders",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `add_spice-link_bookmark_group`：添加书签组
+  ```json
+  {
+    "name": "add_spice-link_bookmark_group",
+    "description": "Add a new spice-link bookmark group",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "Group title"},
+        "parentId": {"type": "string", "description": "Optional parent group ID"}
+      },
+      "required": ["title"]
+    }
+  }
+  ```
+
+#### 快捷命令（如果启用）
+- `list_spice-link_quick_commands`：列出快捷命令
+  ```json
+  {
+    "name": "list_spice-link_quick_commands",
+    "description": "List all spice-link quick commands",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `add_spice-link_quick_command`：添加快捷命令
+  ```json
+  {
+    "name": "add_spice-link_quick_command",
+    "description": "Add a new spice-link quick command",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string", "description": "Quick command name"},
+        "command": {"type": "string", "description": "Single command to execute"},
+        "commands": {"type": "array", "items": {"type": "object"}, "description": "Multiple commands with delays"},
+        "labels": {"type": "array", "items": {"type": "string"}, "description": "Tags/labels for the command"}
+      },
+      "required": ["name"]
+    }
+  }
+  ```
+
+- `run_spice-link_quick_command`：运行快捷命令
+  ```json
+  {
+    "name": "run_spice-link_quick_command",
+    "description": "Run an spice-link quick command in the active terminal",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Quick command ID to run"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+- `delete_spice-link_quick_command`：删除快捷命令
+  ```json
+  {
+    "name": "delete_spice-link_quick_command",
+    "description": "Delete an spice-link quick command",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "Quick command ID to delete"}
+      },
+      "required": ["id"]
+    }
+  }
+  ```
+
+#### 历史记录（如果启用）
+- `list_spice-link_history`：列出连接历史记录
+  ```json
+  {
+    "name": "list_spice-link_history",
+    "description": "List spice-link connection history",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "number", "description": "Max number of entries (default 50)"}
+      }
+    }
+  }
+  ```
+
+- `clear_spice-link_history`：清除连接历史记录
+  ```json
+  {
+    "name": "clear_spice-link_history",
+    "description": "Clear spice-link connection history",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+#### 文件传输（如果启用）
+- `list_spice-link_transfers`：列出活动传输
+  ```json
+  {
+    "name": "list_spice-link_transfers",
+    "description": "List active spice-link file transfers",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+- `list_spice-link_transfer_history`：列出传输历史记录
+  ```json
+  {
+    "name": "list_spice-link_transfer_history",
+    "description": "List spice-link file transfer history",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "number", "description": "Max number of entries"}
+      }
+    }
+  }
+  ```
+
+#### 设置（如果启用）
+- `get_spice-link_settings`：获取应用程序设置
+  ```json
+  {
+    "name": "get_spice-link_settings",
+    "description": "Get current spice-link application settings",
+    "inputSchema": {"type": "object", "properties": {}}
+  }
+  ```
+
+### 完整示例
+
+以下是一个完整的示例，展示如何初始化会话并执行操作：
+
+```javascript
+const axios = require('axios');
+
+async function example() {
+  const serverUrl = 'http://127.0.0.1:30837/mcp';
+
+  try {
+    // 1. 初始化会话
+    const initResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'example-client', version: '1.0.0' }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream'
+      }
+    });
+
+    const sessionId = initResponse.headers['mcp-session-id'];
+    console.log('Session ID:', sessionId);
+
+    // 2. 列出可用工具
+    const toolsResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/list',
+      params: {}
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // 解析 SSE 响应
+    const toolsData = JSON.parse(toolsResponse.data.split('\n')
+      .find(line => line.startsWith('data: '))
+      .substring(6));
+
+    console.log('Available tools:', toolsData.result.tools.map(t => t.name));
+
+    // 3. 打开本地终端
+    const terminalResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: {
+        name: 'open_spice-link_local_terminal',
+        arguments: {}
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // 4. 发送命令
+    const commandResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'send_spice-link_terminal_command',
+        arguments: { command: 'echo "Hello from MCP!"' }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+    // 5. 获取终端输出
+    const outputResponse = await axios.post(serverUrl, {
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: {
+        name: 'get_spice-link_terminal_output',
+        arguments: { lines: 10 }
+      }
+    }, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'mcp-session-id': sessionId
+      }
+    });
+
+  } catch (error) {
+    console.error('Error:', error.response?.data || error.message);
+  }
+}
+
+example();
+```
+
+### 错误处理
+
+MCP 服务器提供详细的错误响应：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 123,
+  "error": {
+    "code": -32603,
+    "message": "Internal server error",
+    "data": "Additional error details"
+  }
+}
+```
+
+常见错误代码：
+- `-32603`：内部服务器错误（例如，没有活动窗口）
+- `-32602`：无效参数
+- `-32601`：方法未找到
+
+### CORS 配置
+
+服务器配置了宽松的 CORS 头部：
+- `Access-Control-Allow-Origin: *`
+- `Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS`
+- `Access-Control-Allow-Headers: Content-Type, mcp-session-id`
+
+### 安全注意事项
+
+- 服务器默认在本地运行
+- 已启用 CORS 以允许跨域访问
+- 未实现身份验证 - 使用时请自行承担风险
+- 如果暴露到网络，请考虑防火墙规则
+- 会话 ID 由服务器端为每个新会话生成
+- 请求默认在 30 秒后超时
+
+### 测试
+
+该组件包含全面的测试，用于验证：
+- 服务器可访问性和 CORS 配置
+- MCP 协议初始化
+- 工具列出和调用
+- 会话管理
+- 各种场景下的错误处理
