@@ -8,5 +8,5 @@ This page contains links to all available wiki pages. Click on any link below to
 
 ## Useful Links
 
-- [Electerm Homepage](https://spice-link.html5beta.com)
+- [spice-link Homepage](https://spice-link.html5beta.com)
 - [Video Guides](https://spice-link.html5beta.com/videos)
